@@ -1,7 +1,7 @@
 {
-	"id": "crypt-drive-sync",
-	"name": "Crypt Drive Sync",
-	"version": "0.1.1",
+	"id": "crypt-drive-sync-joe",
+	"name": "Crypt Drive Sync (Joe's fork)",
+	"version": "0.1.2",
 	"minAppVersion": "1.13.2",
 	"description": "Sync your vault across devices through your own Google Drive, end-to-end encrypted and compatible with rclone crypt.",
 	"author": "mooncodee",
