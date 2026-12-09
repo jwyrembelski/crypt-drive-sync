@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RequestUrlParam } from 'obsidian';
 import { CryptDriveFs, DriveClient, GoogleAuth, pollDeviceLogin } from '../src/drive.ts';
-import type { Request } from '../src/drive.ts';
+import type { CryptDriveConfig, Request } from '../src/drive.ts';
 
 const FOLDER = 'application/vnd.google-apps.folder';
 const noSleep = async () => {};
@@ -21,7 +21,7 @@ const crypt = {
 interface Item { id: string; name: string; mimeType: string; parents: string[]; modifiedTime: string; data?: Uint8Array }
 
 // Minimal in-memory Drive: list (q parsing), mkdir, multipart create/update, download, move.
-function fakeDrive(folder = 'Obsidian') {
+function fakeDrive(folder = 'Obsidian', options: Partial<CryptDriveConfig> = {}) {
 	const items: Item[] = [];
 	const calls: RequestUrlParam[] = [];
 	let n = 0;
@@ -68,7 +68,7 @@ function fakeDrive(folder = 'Obsidian') {
 		return res(200, { id: add({ ...body, modifiedTime: '' }).id }); // mkdir
 	};
 	const drive = new DriveClient(req, new GoogleAuth(req, 'c', 's', 'r'), noSleep);
-	const fs = new CryptDriveFs(drive, crypt, { rootPath: 'encrypted', folder, trashDir: '_deleted/' }, (n) => n - 4);
+	const fs = new CryptDriveFs(drive, crypt, { rootPath: 'encrypted', folder, trashDir: '_deleted/', ...options }, (n) => n - 4);
 	const mkdir = (name: string, parent: string) => add({ name, parents: [parent], mimeType: FOLDER, modifiedTime: '' }).id;
 	return { items, calls, req, drive, fs, add, mkdir };
 }
@@ -242,6 +242,19 @@ test('wrong key: non-empty crypt root with nothing decryptable → throws; empty
 	d.mkdir('XYZ', root); // e.g. another folder encrypted with the real key
 	await assert.rejects(d.fs.list(), /crypt root — wrong password/);
 	d.mkdir('enc_Other', root); // one decryptable sibling is enough
+	assert.equal((await d.fs.list()).files.size, 0);
+});
+
+test('createRoot: missing root → list() is empty instead of throwing, and write() creates the root', async () => {
+	const d = fakeDrive('Obsidian', { createRoot: true });
+	assert.equal((await d.fs.list()).files.size, 0);
+	await d.fs.write('a.md', new Uint8Array([1]), 0);
+	assert.deepEqual(d.items.map((i) => i.name), ['encrypted', 'enc_Obsidian', 'enc_a.md']);
+});
+
+test('dirNameEncrypt=false: plain folder names in the crypt root are not mistaken for a wrong key', async () => {
+	const d = fakeDrive('Obsidian', { dirNameEncrypt: false });
+	d.mkdir('Other', d.mkdir('encrypted', 'root'));
 	assert.equal((await d.fs.list()).files.size, 0);
 });
 

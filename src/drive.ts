@@ -252,7 +252,7 @@ export class CryptDriveFs implements RemoteFs {
 	constructor(drive: DriveClient, crypt: CryptLike, cfg: CryptDriveConfig, decryptedSize: (encSize: number) => number) {
 		const norm = (p: string) => p.split('/').filter(Boolean).join('/');
 		this.drive = drive; this.crypt = crypt; this.decryptedSize = decryptedSize;
-		this.cfg = { rootPath: norm(cfg.rootPath), folder: norm(cfg.folder), trashDir: norm(cfg.trashDir) };
+		this.cfg = { ...cfg, rootPath: norm(cfg.rootPath), folder: norm(cfg.folder), trashDir: norm(cfg.trashDir) };
 	}
 
 	async list(): Promise<{ files: Map<string, RemoteEntry>; warnings: string[] }> {
