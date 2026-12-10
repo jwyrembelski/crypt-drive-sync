@@ -159,6 +159,36 @@ test('device flow: pending → slow_down → success; access_denied', async () =
 	await assert.rejects(pollDeviceLogin(denied, 'c', 's', login, ac.signal, noSleep), /cancelled/);
 });
 
+test('device flow: network errors are retried, so an approval made while offline still completes', async () => {
+	const login = { userCode: 'U', verificationUrl: 'v', deviceCode: 'D', interval: 5, expiresIn: 1800 };
+	const replies: (() => Promise<ReturnType<typeof res>>)[] = [
+		async () => { throw new Error('Request failed, UnknownHostException'); },
+		async () => { throw new Error('Request failed, UnknownHostException'); },
+		async () => res(200, { refresh_token: 'RT', access_token: 'x' }),
+	];
+	const req: Request = () => replies.shift()!();
+	assert.equal(await pollDeviceLogin(req, 'c', 's', login, undefined, noSleep), 'RT');
+});
+
+test('device flow: a network error once the code has expired is reported, not retried forever', async () => {
+	const login = { userCode: 'U', verificationUrl: 'v', deviceCode: 'D', interval: 5, expiresIn: 10 };
+	let calls = 0;
+	const offline: Request = async () => { calls++; throw new Error('Request failed, UnknownHostException'); };
+	await assert.rejects(pollDeviceLogin(offline, 'c', 's', login, undefined, noSleep), /UnknownHostException/);
+	assert.equal(calls, 2);
+});
+
+test('device flow: a few 5xx replies are retried; a steady 5xx is reported', async () => {
+	const login = { userCode: 'U', verificationUrl: 'v', deviceCode: 'D', interval: 5, expiresIn: 1800 };
+	const replies = [res(500, { error: 'internal_failure' }), res(503, {}), res(200, { refresh_token: 'RT', access_token: 'x' })];
+	const flaky: Request = async () => replies.shift()!;
+	assert.equal(await pollDeviceLogin(flaky, 'c', 's', login, undefined, noSleep), 'RT');
+	let calls = 0;
+	const broken: Request = async () => { calls++; return res(500, { error: 'internal_failure' }); };
+	await assert.rejects(pollDeviceLogin(broken, 'c', 's', login, undefined, noSleep), /Google login 500: internal_failure/);
+	assert.equal(calls, 4);
+});
+
 test('list() throws when a name fails to decrypt', async () => {
 	const d = fakeDrive();
 	const vault = d.mkdir('enc_Obsidian', d.mkdir('encrypted', 'root'));

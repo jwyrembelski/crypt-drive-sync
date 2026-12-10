@@ -47,25 +47,49 @@ export async function startDeviceLogin(req: Request, clientId: string): Promise<
 	return { userCode: j.user_code ?? '', verificationUrl: j.verification_url ?? j.verification_uri ?? '', deviceCode: j.device_code ?? '', interval: j.interval ?? 5, expiresIn: j.expires_in ?? 0 };
 }
 
-/** Step 2: poll until the user approves. Returns the refresh token. Abort via `signal`. */
+/** A run of Google 5xx replies longer than this is a real failure worth showing, not a hiccup. */
+const MAX_POLL_SERVER_ERRORS = 3;
+
+/**
+ * Step 2: poll until the user approves. Returns the refresh token. Abort via `signal`.
+ * Network errors are retried until the code expires: on Android the app loses network while the
+ * user approves in the browser, and giving up then strands an approval Google has already granted.
+ */
 export async function pollDeviceLogin(req: Request, clientId: string, clientSecret: string, login: DeviceLogin, signal?: AbortSignal, sleep = realSleep): Promise<string> {
 	let interval = login.interval;
+	let waitedSeconds = 0;
+	let serverErrors = 0;
 	for (;;) {
 		await sleep(interval * 1000);
+		waitedSeconds += interval;
 		if (signal?.aborted) throw new Error('Login cancelled');
-		const res = await req({
-			url: `${OAUTH}/token`, method: 'POST', contentType: FORM, throw: false,
-			body: form({ client_id: clientId, client_secret: clientSecret, device_code: login.deviceCode, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' }),
-		});
+		let res: Res;
+		try {
+			res = await requestDeviceToken(req, clientId, clientSecret, login.deviceCode);
+		} catch (e) {
+			if (codeExpired(login, waitedSeconds)) throw e;
+			continue;
+		}
 		const j = body<OAuthRes>(res);
 		if (res.status === 200 && j.refresh_token) return j.refresh_token;
-		if (j.error === 'authorization_pending') continue;
+		if (j.error === 'authorization_pending') { serverErrors = 0; continue; }
 		if (j.error === 'slow_down') { interval += 5; continue; }
 		if (j.error === 'access_denied') throw new Error('Google login: access denied');
 		if (j.error === 'expired_token') throw new Error('Google login: code expired, start again');
+		if (res.status >= 500 && ++serverErrors <= MAX_POLL_SERVER_ERRORS) continue;
 		throw new Error(`Google login ${res.status}: ${j.error_description ?? j.error ?? res.text}`);
 	}
 }
+
+function requestDeviceToken(req: Request, clientId: string, clientSecret: string, deviceCode: string): Promise<Res> {
+	return req({
+		url: `${OAUTH}/token`, method: 'POST', contentType: FORM, throw: false,
+		body: form({ client_id: clientId, client_secret: clientSecret, device_code: deviceCode, grant_type: 'urn:ietf:params:oauth:grant-type:device_code' }),
+	});
+}
+
+/** Google omits expires_in only in theory; without it, keep waiting until the user cancels. */
+const codeExpired = (login: DeviceLogin, waitedSeconds: number) => login.expiresIn > 0 && waitedSeconds >= login.expiresIn;
 
 /** Accepts a bare refresh token or rclone's token JSON (`{"access_token":…,"refresh_token":…}` from `rclone config show`). */
 export function parseRefreshToken(s: string): string {
