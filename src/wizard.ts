@@ -1,7 +1,7 @@
 import { Modal, Notice, Setting } from 'obsidian';
 import { T } from './i18n.ts';
 import type CryptDriveSync from './main.ts';
-import { CLIENT_SECRET_ID, PASSWORD_ID } from './main.ts';
+import { CLIENT_SECRET_ID, PASSWORD_ID, SALT_ID } from './main.ts';
 
 type Step = 'intro' | 'client' | 'google' | 'location' | 'password';
 
@@ -128,7 +128,8 @@ export class SetupWizard extends Modal {
 		} else {
 			this.text(T.wizPassword);
 			const has = !!p.secret(PASSWORD_ID);
-			let value = '';
+			let password = '';
+			let salt = '';
 			const status = el.createEl('p', { cls: 'cds-wizard-status' });
 			if (this.probe) {
 				status.setText(this.probe.text);
@@ -139,10 +140,21 @@ export class SetupWizard extends Modal {
 				.addText((t) => {
 					t.inputEl.type = 'password';
 					t.setPlaceholder(has ? T.wizPasswordKeep : T.passwordPlaceholder);
-					t.onChange((v) => { value = v; });
-				})
+					t.onChange((v) => { password = v; });
+				});
+			// The salt is part of the key: without it here, a second device can't pass the check below.
+			new Setting(el)
+				.setName(T.saltName)
+				.setDesc(T.wizSaltDesc)
+				.addText((t) => {
+					t.inputEl.type = 'password';
+					t.setPlaceholder(p.secret(SALT_ID) ? T.wizPasswordKeep : T.saltPlaceholder);
+					t.onChange((v) => { salt = v; });
+				});
+			new Setting(el)
 				.addButton((b) => b.setButtonText(T.wizSaveCheck).onClick(async () => {
-					if (value) await p.setSecret(PASSWORD_ID, value);
+					if (password) await p.setSecret(PASSWORD_ID, password);
+					if (salt) await p.setSecret(SALT_ID, salt);
 					if (!p.secret(PASSWORD_ID)) return;
 					status.setText(T.wizChecking);
 					this.probe = await p.probe();

@@ -46,7 +46,7 @@ const en = {
 	probeNoRoot: (root: string) => `The folder “${root}” doesn't exist in Google Drive yet — it will be created on the first sync (you'll be asked).`,
 
 	// human-readable errors
-	errWrongPassword: "The password doesn't match the data in the cloud. Use the same password as on your other devices (and in rclone, if you use it).",
+	errWrongPassword: "The password or salt doesn't match the data in the cloud. Use the same password and salt as on your other devices (and in rclone, if you use it).",
 	errLoginExpired: 'Google sign-in expired or was revoked — press “Sign in” in settings.',
 	errAccessDenied: 'Google did not allow access. If the app in Google Cloud is in Testing mode, add your account as a test user or press “Publish app” (Audience page), then sign in again.',
 	errCodeExpired: 'The sign-in code expired. Press “Sign in” again.',
@@ -204,8 +204,9 @@ const en = {
 	wizPassword: [
 		'This password encrypts your notes. It is stored only on this device and never sent anywhere.',
 		"It can't be recovered: without it the encrypted notes can't be read. Write it down somewhere safe.",
-		'Already set up on another device (or using rclone crypt)? Enter the same password.',
+		'Already set up on another device (or using rclone crypt)? Enter the same password, and the same salt if you set one.',
 	],
+	wizSaltDesc: 'Optional. Only if your other devices (or rclone, as password2) use a salt. Set it now: changing it after the first sync means uploading everything again.',
 	wizPasswordSet: 'Password is set',
 	wizPasswordKeep: '•••••• (leave empty to keep)',
 	wizSaveCheck: 'Save and check',
@@ -264,7 +265,7 @@ const ru: Dict = {
 	probeOkEmpty: '✓ Пароль принят. Папка в облаке пока пустая — заметки появятся после первой синхронизации.',
 	probeNoRoot: (root) => `Папки «${root}» в Google Drive ещё нет — она будет создана при первой синхронизации (плагин спросит).`,
 
-	errWrongPassword: 'Пароль не подходит к данным в облаке. Нужен тот же пароль, что на других устройствах (и в rclone, если пользуетесь).',
+	errWrongPassword: 'Пароль или соль не подходят к данным в облаке. Нужны те же пароль и соль, что на других устройствах (и в rclone, если пользуетесь).',
 	errLoginExpired: 'Вход в Google истёк или отозван — нажмите «Войти» в настройках.',
 	errAccessDenied: 'Google не разрешил доступ. Если приложение в Google Cloud в режиме тестирования — добавьте свой аккаунт в тестовые пользователи или нажмите «Publish app» (страница Audience), затем войдите ещё раз.',
 	errCodeExpired: 'Код входа истёк. Нажмите «Войти» ещё раз.',
@@ -415,8 +416,9 @@ const ru: Dict = {
 	wizPassword: [
 		'Этим паролем шифруются заметки. Он хранится только на этом устройстве и никуда не отправляется.',
 		'Восстановить его нельзя: без пароля зашифрованные заметки не прочитать. Запишите его в надёжное место.',
-		'Уже настраивали на другом устройстве (или пользуетесь rclone crypt)? Введите тот же пароль.',
+		'Уже настраивали на другом устройстве (или пользуетесь rclone crypt)? Введите тот же пароль и ту же соль, если её задавали.',
 	],
+	wizSaltDesc: 'Необязательно. Только если на других устройствах (или в rclone как password2) задана соль. Задайте её сейчас: смена после первой синхронизации означает повторную загрузку всего.',
 	wizPasswordSet: 'Пароль задан',
 	wizPasswordKeep: '•••••• (оставьте пустым, чтобы не менять)',
 	wizSaveCheck: 'Сохранить и проверить',
