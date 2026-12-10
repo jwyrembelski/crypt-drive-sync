@@ -65,6 +65,8 @@ Enable the plugin — the setup wizard opens by itself. Allow about ten minutes 
 3. **Where to store** — a folder in your Google Drive (default `crypt-drive-sync`) and the vault's name inside it (default: the vault's name).
 4. **Password** — encrypts your notes; checked against the cloud right away. Then the first sync, which only merges.
 
+If you want a salt (rclone's `password2`), enter it under advanced options **before the first sync**. Adding or changing it later means re-uploading the vault: see [Changing the password or salt](#changing-the-password-or-salt).
+
 On every other device: install the plugin and go through the same steps with **the same client, password and folder name**.
 
 Sync then runs by itself:
@@ -103,6 +105,20 @@ rclone cryptcheck <local vault> crypt:<vault name>
 ```
 
 Google's `drive.file` scope is per Google Cloud project, so the plugin can see a folder created by your rclone only if both use the same project: create the plugin's “TVs and Limited Input devices” client in your rclone's project.
+
+## Changing the password or salt
+
+The password and salt make the encryption key, so changing either one means the cloud copy can no longer be read. The plugin then stops with “can't decrypt names in the crypt root” rather than build a second copy next to the old one. Your notes on each device are plain files and are not affected; only the cloud copy is rebuilt:
+
+1. Optionally, make a backup of the vault folder (for example, compress it to a zip).
+2. Turn off automatic sync in the plugin's settings so nothing syncs halfway through.
+3. In Google Drive, delete the plugin's folder (default `crypt-drive-sync`). It holds only data encrypted with the old key.
+4. Enter the new password or salt. This resets the sync state by itself; **Advanced → Reset sync state** does the same if you want to be sure.
+5. Sync and confirm creating the folder in Drive. Everything uploads again with the new key. Check in Drive that the names are scrambled, then turn automatic sync back on.
+
+On every other device, enter the same new password or salt. Its sync state resets too, and the next sync compares the notes there with the new cloud copy byte for byte: identical files are left alone, and a note that differs is kept as a conflict copy rather than overwritten.
+
+The deleted old copy stays in Google Drive's trash for 30 days. It's encrypted, so this is harmless, but you can empty the trash to remove it sooner.
 
 ## Limitations
 
